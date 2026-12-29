@@ -741,7 +741,7 @@ private fun SendspinSettings() {
         Text("Trusted Wi-Fi only. Clear the address to disable. Restart Kopuz after saving.")
         androidx.compose.material3.OutlinedTextField(
             value = address, onValueChange = { address = it.trim() },
-            label = { Text("ws://host:8927/sendspin") }, singleLine = true,
+            label = { Text("auto or ws://host:8927/sendspin") }, singleLine = true,
         )
         androidx.compose.material3.OutlinedTextField(
             value = name, onValueChange = { name = it }, label = { Text("Player name") }, singleLine = true,
@@ -752,8 +752,9 @@ private fun SendspinSettings() {
                     check(!file.exists() || file.delete())
                 } else {
                     val uri = java.net.URI(address)
-                    require(uri.scheme == "ws" && uri.host != null && uri.userInfo == null &&
-                        uri.path == "/sendspin" && uri.query == null && uri.fragment == null && name.isNotBlank())
+                    require(address == "auto" || (uri.scheme == "ws" && uri.host != null && uri.userInfo == null &&
+                        uri.path == "/sendspin" && uri.query == null && uri.fragment == null))
+                    require(name.isNotBlank())
                     val temp = java.io.File(context.filesDir, "sendspin.tmp")
                     temp.writeText(org.json.JSONObject().put("server", address).put("name", name.trim()).toString())
                     check(temp.renameTo(file))

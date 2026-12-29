@@ -142,6 +142,25 @@ fn raise_open_file_limit() {
 }
 
 fn main() -> ExitCode {
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some("ma") {
+        use std::io::Write;
+        let result = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())
+            .and_then(|rt| {
+                rt.block_on(daemon::music_assistant_command(
+                    std::env::args().skip(2).collect(),
+                ))
+                .map_err(|e| e.to_string())
+            });
+        if let Err(error) = result {
+            let _ = writeln!(std::io::stderr(), "{error}");
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
     let args = match parse_args(std::env::args().skip(1), std::env::var("KOPUZ_APP_ID").ok()) {
         Ok(ParseOutcome::Run(args)) => args,
         Ok(ParseOutcome::Help(usage)) => {

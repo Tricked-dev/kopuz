@@ -63,7 +63,33 @@ pub async fn run(local: SessionHandle) {
     }
 }
 
+async fn discover() -> Result<String, Failure> {
+    use mdns_sd::{ServiceDaemon, ServiceEvent};
+    let daemon = ServiceDaemon::new()?;
+    let result = tokio::time::timeout(Duration::from_secs(8), async {
+        let events = daemon.browse("_sendspin-server._tcp.local.")?;
+        while let Ok(event) = events.recv_async().await {
+            if let ServiceEvent::ServiceResolved(service) = event
+                && let Some(ip) = service.get_addresses_v4().into_iter().next()
+                && let Some(path) = service.get_property_val_str("path")
+                && path.starts_with('/')
+            {
+                return Ok::<_, Failure>(format!("ws://{ip}:{}{path}", service.port));
+            }
+        }
+        Err("Sendspin discovery stopped".into())
+    })
+    .await;
+    let _ = daemon.shutdown();
+    result?
+}
+
 async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result<(), Failure> {
+    let server = if settings.server == "auto" {
+        discover().await?
+    } else {
+        settings.server.clone()
+    };
     let client = ProtocolClientBuilder::builder()
         .client_id(id.to_owned())
         .name(settings.name.clone())
@@ -89,12 +115,9 @@ async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result
             supported_commands: Some(vec![PlayerStateCommand::SetStaticDelay]),
         })
         .build();
-    let conn = tokio::time::timeout(
-        Duration::from_secs(15),
-        client.connect(settings.server.as_str()),
-    )
-    .await??
-    .split();
+    let conn = tokio::time::timeout(Duration::from_secs(15), client.connect(server.as_str()))
+        .await??
+        .split();
     drop((conn.artwork, conn.visualizer, conn.messages));
     let mut player = conn.player.attach_empty();
     let mut decoder: Option<StreamDecoder> = None;

@@ -148,17 +148,7 @@ async fn connected(action: Action<'_>, cfg: Config) -> Result<Vec<ExternalDevice
             Some(format!("ma:{}", json!(pair)))
         }
     };
-    let (mut ws, _) = connect_async(cfg.url.as_str())
-        .await
-        .map_err(|_| failed())?;
-    let hello = read(&mut ws).await?;
-    if hello["schema_version"].as_u64().unwrap_or_default() < 28 {
-        return Err(failed());
-    }
-    let auth = call(&mut ws, "auth", json!({"token":cfg.token})).await?;
-    if auth.is_null() || auth == false {
-        return Err(failed());
-    }
+    let mut ws = login(&cfg.url, &cfg.token).await?;
     let players = call(&mut ws, "players/all", json!({})).await?;
     let queues = call(&mut ws, "player_queues/all", json!({})).await?;
     let devices = routes(
@@ -187,6 +177,25 @@ async fn connected(action: Action<'_>, cfg: Config) -> Result<Vec<ExternalDevice
     let _ = ws.close(None).await;
     Ok(devices)
 }
+
+async fn login(url: &str, token: &str) -> Result<Socket> {
+    crate::boot::ensure_crypto_provider();
+    let (mut ws, _) = connect_async(url).await.map_err(|_| failed())?;
+    let hello = read(&mut ws).await?;
+    if hello["schema_version"].as_u64().unwrap_or_default() < 28 {
+        return Err(failed());
+    }
+    let auth = call(&mut ws, "auth", json!({"token":token})).await?;
+    if auth.is_null() || auth == false {
+        return Err(failed());
+    }
+    Ok(ws)
+}
+
+#[cfg(target_os = "linux")]
+mod console;
+#[cfg(target_os = "linux")]
+pub use console::run as music_assistant_command;
 
 #[cfg(test)]
 mod tests {

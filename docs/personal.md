@@ -53,3 +53,24 @@ Android has a separate Queue transfer form under Settings → Playback. On NixOS
 Only url and token are needed for manual transfers. Start playback through Music Assistant, open Kopuz's output picker and choose the Move entry naming both devices. The daemon requests a fresh snapshot each time the picker opens and verifies eligibility again before sending a transfer. The server swaps queues, so an idle destination's previous queue can move to the source. Paused and unavailable destinations are excluded.
 
 The optional local_queue and take_over_from values are Music Assistant queue IDs, not display names. Supply both for one automatic attempt five seconds after daemon startup. Set return_on_exit to true to attempt the reverse on graceful daemon shutdown. Process kills, offline starts and a receiver still registering when the check runs can prevent handover. This does not transfer a local Kopuz queue.
+
+## NixOS control commands
+
+Use `auto` as the Sendspin server value to discover the first IPv4 Sendspin server on a trusted local network. If multiple servers advertise, specify the exact address instead. Discovery is for audio only and never receives the API token.
+
+The flake includes `kopuzd ma`. This client reads the same private music-assistant.json. It prints JSON for scripts and works without the desktop open. Replace QUEUE, PLAYER and URI with actual values returned by your server. Library pages contain up to 100 items. Play with a URI replaces the selected queue, while append keeps existing entries.
+
+```sh
+kopuzd ma players
+kopuzd ma queues
+kopuzd ma search 'live acoustic'
+kopuzd ma library tracks 100
+kopuzd ma library playlists
+kopuzd ma queue QUEUE
+kopuzd ma append QUEUE URI
+kopuzd ma play QUEUE
+kopuzd ma volume PLAYER 35
+kopuzd ma watch
+```
+
+Run `kopuzd ma help` for the other controls. Watch streams player and queue events until interrupted. Other commands open a connection per invocation.

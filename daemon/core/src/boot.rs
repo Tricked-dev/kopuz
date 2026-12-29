@@ -444,7 +444,7 @@ pub async fn assemble(args: &CoreArgs) -> Result<Core, Box<dyn std::error::Error
         tokio::spawn({
             let local = session.clone();
             async move {
-                if !args.offline {
+                if !local.offline().offline_mode() {
                     crate::sendspin::run(local).await;
                 }
             }

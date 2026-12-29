@@ -29,6 +29,8 @@ mod m3u;
 pub mod mix_ahead;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod music_assistant;
+#[cfg(target_os = "linux")]
+pub use music_assistant::music_assistant_command;
 pub mod mutations;
 mod network;
 mod nightly_seed;

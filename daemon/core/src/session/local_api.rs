@@ -544,6 +544,14 @@ impl api::PlayerApi for LocalApi {
         use crate::external::ExternalDeviceController as _;
 
         let mut devices = Vec::new();
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if !self.session.offline().offline_mode() {
+            use crate::music_assistant::{Action, request};
+            match request(Action::List).await {
+                Ok(found) => devices.extend(found),
+                Err(error) => tracing::warn!(%error, "Music Assistant device listing failed"),
+            }
+        }
         let source_result = match self.external_sink(&source_id).await {
             Ok(sink) => match sink.devices().await {
                 Ok(found) => {
@@ -563,7 +571,7 @@ impl api::PlayerApi for LocalApi {
         // Targets are this daemon's own outputs, so they are offered whatever the source.
         let playing_on = self.session.state().output.map(|route| route.id);
         let targets = self.targets.devices(playing_on.as_deref());
-        let elsewhere = !self.targets.is_empty();
+        let elsewhere = !devices.is_empty() || !self.targets.is_empty();
 
         let hub_available = self
             .hub_remote
@@ -605,6 +613,14 @@ impl api::PlayerApi for LocalApi {
         let pick = self.device_pick.fetch_add(1, Ordering::SeqCst) + 1;
         let overtaken = || self.device_pick.load(Ordering::SeqCst) != pick;
         match device_id {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Some(id) if id.starts_with("ma:[") => {
+                if self.session.offline().offline_mode() {
+                    return Err(offline_refusal());
+                }
+                use crate::music_assistant::{Action, request};
+                request(Action::Move(&id, &overtaken)).await.map(|_| ())
+            }
             Some(id) if self.targets.owns(&id) => {
                 if overtaken() {
                     return Ok(());

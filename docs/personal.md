@@ -30,8 +30,26 @@ Open Settings → Playback → Music Assistant. Enter the direct Sendspin addres
 
 ## Receiver
 
-Enable the Sendspin provider in Music Assistant. Use only a trusted LAN with a server accepting direct unpaired players. Do not expose port 8927 publicly. The endpoint is separate from the authenticated Music Assistant API. Restart the daemon after configuration changes. Each installation keeps its own sendspin.id. Select the player in Music Assistant to start playback. Control playback there. The receiver uses its own CPAL output and pauses local playback at stream start. Local DSP, now-playing metadata, Android background service control and automatic handover are not integrated yet.
+Enable the Sendspin provider in Music Assistant. Use only a trusted LAN with a server accepting direct unpaired players. Do not expose port 8927 publicly. The endpoint is separate from the authenticated Music Assistant API. Restart the daemon after configuration changes. Each installation keeps its own sendspin.id. Select the player in Music Assistant to start playback. Control playback there. The receiver uses its own CPAL output and pauses local playback at stream start. Local DSP, now-playing metadata, and Android background service control are not integrated yet.
 
 ## Signing
 
 Run `scripts/personal-signing` once from a trusted machine with keytool, OpenSSL and GitHub CLI access to manage Actions secrets on the fork. Back up the generated key and password securely outside Git. Never change keys between updates. To retry after provisioning, rerun failed jobs on the branch build.
+
+## Queue handover
+
+Android has a separate Queue transfer form under Settings → Playback. On NixOS create `~/.config/kopuz/music-assistant.json` with mode 0600 and your own Music Assistant access token. Keep this file out of Git and the world-readable Nix store. Prefer a trusted TLS endpoint. A plain ws:// URL exposes your token to anyone able to intercept the connection.
+
+```json
+{
+  "url": "wss://music.example.org/ws",
+  "token": "REPLACE_WITH_YOUR_PERSONAL_TOKEN",
+  "local_queue": "YOUR_KOPUZ_PLAYER_ID",
+  "take_over_from": "YOUR_PHONE_PLAYER_ID",
+  "return_on_exit": false
+}
+```
+
+Only url and token are needed for manual transfers. Start playback through Music Assistant, open Kopuz's output picker and choose the Move entry naming both devices. The daemon requests a fresh snapshot each time the picker opens and verifies eligibility again before sending a transfer. The server swaps queues, so an idle destination's previous queue can move to the source. Paused and unavailable destinations are excluded.
+
+The optional local_queue and take_over_from values are Music Assistant queue IDs, not display names. Supply both for one automatic attempt five seconds after daemon startup. Set return_on_exit to true to attempt the reverse on graceful daemon shutdown. Process kills, offline starts and a receiver still registering when the check runs can prevent handover. This does not transfer a local Kopuz queue.

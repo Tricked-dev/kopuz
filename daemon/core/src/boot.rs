@@ -429,6 +429,19 @@ pub async fn assemble(args: &CoreArgs) -> Result<Core, Box<dyn std::error::Error
     let plugin_tasks = vec![
         #[cfg(any(target_os = "linux", target_os = "android"))]
         tokio::spawn({
+            let offline = session.offline().clone();
+            async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                if !offline.offline_mode() {
+                    use crate::music_assistant::{Action, request};
+                    if let Err(error) = request(Action::Start).await {
+                        tracing::debug!(%error, "No Music Assistant startup handover");
+                    }
+                }
+            }
+        }),
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        tokio::spawn({
             let local = session.clone();
             async move {
                 if !args.offline {
@@ -512,6 +525,13 @@ pub async fn flush_playback_state(session: &SessionHandle, database: &db::Db) {
 
 /// Flush what the core owns. Callers that bound a socket unlink it themselves.
 pub async fn shutdown(core: Core) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if !core.session.offline().offline_mode() {
+        use crate::music_assistant::{Action, request};
+        if let Err(error) = request(Action::Exit).await {
+            tracing::debug!(%error, "No Music Assistant exit handover");
+        }
+    }
     for task in &core.plugin_tasks {
         task.abort();
     }

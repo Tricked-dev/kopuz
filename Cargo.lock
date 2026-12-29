@@ -3655,6 +3655,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-stream",
+ "tokio-tungstenite 0.30.0",
  "tracing",
  "uuid 1.30.0",
  "webbrowser",

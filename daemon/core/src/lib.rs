@@ -27,6 +27,8 @@ pub mod listen_link;
 pub mod log_collector;
 mod m3u;
 pub mod mix_ahead;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod music_assistant;
 pub mod mutations;
 mod network;
 mod nightly_seed;

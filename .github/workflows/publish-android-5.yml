@@ -1,0 +1,32 @@
+name: Publish verified Android build 5
+on:
+  push:
+    branches: [personal/publish-android-5]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Tricked-dev/kopuz'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52612971102
+          name: android-intermediate
+      - name: Reproduce and verify the locally signed APK
+        run: |
+          echo '74b0bc9f711393555cb890cebcd99ace66d43d3960c7fa5ac6b59b333917f5f9  unsigned.apk' | sha256sum -c -
+          zstd -dq --long=28 --patch-from=unsigned.apk .github/android-5.zst -o kopuz-arm64.apk
+          echo 'dcc5e7b6672e14d53f6c5d22a2713f37482feb413141c0332d2b370750a05290  kopuz-arm64.apk' > kopuz-arm64.apk.sha256
+          sha256sum -c kopuz-arm64.apk.sha256
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs kopuz-arm64.apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create personal-android-5 --repo Tricked-dev/kopuz --target 60a25c735456a1b5977de0768a1e6d9d3284ae3d --prerelease --title "Kopuz Personal • Android 5" --notes "ARM64, Android 12+. Experimental Sendspin player and Music Assistant queue transfer. APK signature verified. Physical device playback has not been tested." kopuz-arm64.apk kopuz-arm64.apk.sha256

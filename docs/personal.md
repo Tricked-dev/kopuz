@@ -30,11 +30,20 @@ Open Settings → Playback → Music Assistant. Enter the direct Sendspin addres
 
 ## Receiver
 
-Enable the Sendspin provider in Music Assistant. Use only a trusted LAN with a server accepting direct unpaired players. Do not expose port 8927 publicly. The endpoint is separate from the authenticated Music Assistant API. Restart the daemon after configuration changes. Each installation keeps its own sendspin.id. Select the player in Music Assistant to start playback. Control playback there. The receiver uses its own CPAL output and pauses local playback at stream start. Local DSP, now-playing metadata, and Android background service control are not integrated yet.
+Enable the Sendspin provider in Music Assistant. Use only a trusted LAN with a server accepting direct unpaired players. Do not expose port 8927 publicly. The endpoint is separate from the authenticated Music Assistant API. Restart the daemon after configuration changes. Each installation keeps its own sendspin.id. Select the player in Music Assistant to start playback. Control playback there. The receiver uses its own CPAL output and pauses local playback at stream start. With controller and metadata roles enabled, playback uses Kopuz’s external session, including system media controls. Sendspin uses a separate output, so local EQ settings do not apply.
 
 ## Signing
 
-Run `scripts/personal-signing` once from a trusted machine with keytool, OpenSSL and GitHub CLI access to manage Actions secrets on the fork. Back up the generated key and password securely outside Git. Never change keys between updates. To retry after provisioning, rerun failed jobs on the branch build.
+The certificate is pinned to Android build 5. Restore its private archive using age with the matching GitHub RSA private key. Keep the archive and all decrypted files outside the checkout.
+
+```sh
+umask 077
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/kopuz-personal-signing"
+mkdir -p "$dir"
+age -d -i ~/.ssh/id_rsa kopuz-signing-backup.tar.age | tar -xf - -C "$dir"
+```
+
+Run `scripts/personal-signing` on a trusted machine with keytool and GitHub CLI access to manage Actions secrets on the fork. It refuses to upload a different certificate. Never change keys between updates. To retry after provisioning, rerun failed jobs on the branch build.
 
 ## Queue handover
 
@@ -74,3 +83,8 @@ kopuzd ma watch
 ```
 
 Run `kopuzd ma help` for the other controls. Watch streams player and queue events until interrupted. Other commands open a connection per invocation.
+
+
+## Native library
+
+On desktop open the output picker and expand Music Assistant. On Android open Settings → Playback → Open Music Assistant library. Choose a queue, then browse or search. Play replaces the destination queue. Append keeps existing entries. Favorites require library write access. Open catalog views subscribe to Music Assistant changes. Library pages are cached for up to five minutes per connection and invalidated by media change events.

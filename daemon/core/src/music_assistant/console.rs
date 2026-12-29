@@ -8,7 +8,7 @@ kopuzd ma shuffle QUEUE on|off | repeat QUEUE off|one|all | volume PLAYER 0..100
 kopuzd ma favorite URI | unfavorite TYPE LIBRARY_ID | playlist-add PLAYLIST_ID URI
 kopuzd ma watch";
 
-fn command(words: &[&str]) -> Result<(String, Value)> {
+pub(super) fn command(words: &[&str]) -> Result<(String, Value)> {
     let bad = || ApiError::invalid_input(HELP);
     let num = |n: &str| n.parse::<u32>().map_err(|_| bad());
     let (method, args) = match words {
@@ -70,6 +70,7 @@ fn command(words: &[&str]) -> Result<(String, Value)> {
     Ok((method.into(), args))
 }
 
+#[cfg(target_os = "linux")]
 pub async fn run(words: Vec<String>) -> Result<()> {
     use std::io::Write;
     let args: Vec<_> = words.iter().map(String::as_str).collect();

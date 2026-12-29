@@ -300,6 +300,7 @@ internal fun PlaybackPage(viewModel: KopuzViewModel, padding: PaddingValues, onB
     SettingsSubPage(t("settings_group_playback"), padding, onBack, viewModel = viewModel, content = { locks, config ->
         item { SendspinSettings() }
         item { HandoverSettings() }
+        item { AssistantLibrary(viewModel) }
         item {
             SettingsGroup {
                 toggle(t("skip_sponsors"), skipSponsors, t("skip_sponsors_hint"), onChange = viewModel.sponsorBlock::set)

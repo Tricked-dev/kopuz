@@ -351,3 +351,6 @@ suspend fun Daemon.jamEnqueue(keys: List<String>, next: Boolean) {
 suspend fun Daemon.openListenLink(link: String) {
     stub.openListenLink(K.OpenListenLinkRequest.newBuilder().setLink(link).build())
 }
+
+suspend fun Daemon.assistant(words: List<String>): List<K.AssistantRow> =
+    stub.musicAssistant(K.AssistantRequest.newBuilder().addAllWords(words).build()).rowsList

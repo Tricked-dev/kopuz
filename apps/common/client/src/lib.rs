@@ -261,6 +261,30 @@ impl api::PlayerApi for GrpcApi {
         })
     }
 
+    async fn music_assistant(
+        &self,
+        words: Vec<String>,
+    ) -> Result<Vec<api::AssistantRow>, ApiError> {
+        let list = self
+            .client()
+            .music_assistant(Request::new(proto::AssistantRequest { words }))
+            .await
+            .map_err(wire_error)?
+            .into_inner();
+        Ok(list
+            .rows
+            .into_iter()
+            .map(|r| api::AssistantRow {
+                title: r.title,
+                detail: r.detail,
+                reference: r.reference,
+                favorite: r.favorite,
+                kind: r.kind,
+                library_id: r.library_id,
+            })
+            .collect())
+    }
+
     async fn external_devices(
         &self,
         source_id: String,

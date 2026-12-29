@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "macos")]
 mod airplay;
+mod assistant;
 mod bar;
 mod devices;
 mod lyrics_view;
@@ -127,6 +128,7 @@ pub struct NowPlaying {
     devices_error: Option<gpui_kit::SharedString>,
     devices_open: bool,
     devices: Vec<api::ExternalDevice>,
+    assistant: Entity<assistant::Library>,
     devices_loading: bool,
     /// The device just picked (None is this app), marked until the refreshed list lands.
     selecting: Option<Option<String>>,
@@ -288,6 +290,7 @@ impl NowPlaying {
             devices_error: None,
             devices_open: false,
             devices: Vec::new(),
+            assistant: cx.new(|cx| assistant::Library::new(window, cx)),
             devices_loading: false,
             selecting: None,
             outputs_open: false,

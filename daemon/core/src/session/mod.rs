@@ -1955,6 +1955,14 @@ impl Session {
                 other => other,
             };
             if let PlayerCommand::SetMode { shuffle, loop_mode } = command {
+                if self
+                    .external
+                    .as_ref()
+                    .is_some_and(|ext| ext.player.remote_modes())
+                {
+                    self.dispatch_external(command);
+                    return Ok(self.publish(state_tx, false));
+                }
                 if let Some(on) = shuffle {
                     self.model.set_shuffle(on);
                 }
@@ -3212,8 +3220,10 @@ impl Session {
                 | PlayerCommand::SetMuted { .. }
                 | PlayerCommand::SetSleepTimer { .. }
                 | PlayerCommand::SetSpeed { .. }
-                | PlayerCommand::SetMode { .. }
                 | PlayerCommand::SetVersion { .. } => Ok(()),
+                PlayerCommand::SetMode { shuffle, loop_mode } => {
+                    player.set_mode(shuffle, loop_mode).await
+                }
             };
             if let Err(ref error) = result {
                 tracing::warn!(%error, "external playback command failed");

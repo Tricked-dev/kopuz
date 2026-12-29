@@ -192,9 +192,24 @@ pub struct FavoritesView {
     pub generation: u64,
 }
 
+/// Music Assistant item or queue. References are opaque to frontends.
+#[derive(Clone, Debug, Default)]
+pub struct AssistantRow {
+    pub title: String,
+    pub detail: String,
+    pub reference: String,
+    pub favorite: bool,
+    pub kind: String,
+    pub library_id: String,
+}
+
 /// Transport and queue.
 #[async_trait::async_trait]
 pub trait PlayerApi: Send + Sync {
+    async fn music_assistant(&self, _words: Vec<String>) -> Result<Vec<AssistantRow>, ApiError> {
+        Err(ApiError::unsupported("Music Assistant unavailable"))
+    }
+
     async fn player_state(&self) -> Result<PlayerState, ApiError>;
 
     async fn player_command(&self, cmd: PlayerCommand) -> Result<CommandAck, ApiError>;

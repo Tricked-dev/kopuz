@@ -1,6 +1,7 @@
 //! Opt-in Music Assistant receiver for a trusted LAN.
 use std::{path::Path, sync::Arc, time::Duration};
 
+mod remote;
 use crate::session::SessionHandle;
 use sendspin::{
     ProtocolClientBuilder,
@@ -92,6 +93,8 @@ async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result
     };
     let client = ProtocolClientBuilder::builder()
         .client_id(id.to_owned())
+        .metadata()
+        .controller()
         .name(settings.name.clone())
         .player_v1_support(PlayerV1Support {
             supported_formats: ["flac", "opus", "pcm"]
@@ -118,12 +121,33 @@ async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result
     let conn = tokio::time::timeout(Duration::from_secs(15), client.connect(server.as_str()))
         .await??
         .split();
-    drop((conn.artwork, conn.visualizer, conn.messages));
+    drop((conn.artwork, conn.visualizer));
+    let mut messages = conn.messages;
+    let mut report = remote::initial(&settings.name);
+    let mut attachment = None;
+    let controller = conn.controller.map(|controller| {
+        Arc::new(remote::Remote {
+            controller,
+            route: rand::random(),
+        })
+    });
     let mut player = conn.player.attach_empty();
     let mut decoder: Option<StreamDecoder> = None;
     let mut output = None;
     tracing::info!("connected to Sendspin");
-    while let Some(event) = player.recv().await {
+    loop {
+        let event = tokio::select! {
+            message=messages.recv()=>{
+                let Some(message)=message else{break};
+                if let sendspin::protocol::messages::Message::ServerState(state)=message
+                    && let Some(metadata)=state.metadata {
+                    remote::update(&mut report,metadata);
+                    if attachment.is_some(){local.report_external(report.clone());}
+                }
+                continue;
+            }
+            event=player.recv()=>match event {Some(e)=>e,None=>break}
+        };
         match event {
             PlayerEvent::Start(config) => {
                 let next = StreamDecoder::new(&config)?;
@@ -133,7 +157,17 @@ async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result
                         Arc::clone(&conn.clock_sync),
                         SyncedPlayerConfig::new(),
                     )?;
-                    local.player_command(api::PlayerCommand::Pause).await?;
+                    if let Some(remote) = controller.as_ref() {
+                        if attachment.is_none() {
+                            local.attach_external(remote.clone());
+                            attachment = Some(remote::Attachment(local, remote.clone()));
+                        }
+                        report.route = Some(remote.route);
+                        report.playing = true;
+                        local.report_external(report.clone());
+                    } else {
+                        local.player_command(api::PlayerCommand::Pause).await?;
+                    }
                     player.begin_output_install()?.install(sink.control())?;
                     output = Some(sink);
                 }
@@ -154,6 +188,10 @@ async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result
             }
             PlayerEvent::Clear => {}
             PlayerEvent::End => {
+                report.playing = false;
+                if attachment.is_some() {
+                    local.report_external(report.clone());
+                }
                 player.release_output()?;
                 output = None;
                 decoder = None;

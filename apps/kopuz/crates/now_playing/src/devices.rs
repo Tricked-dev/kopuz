@@ -155,6 +155,9 @@ pub(crate) fn device_list(
             .map(|device| device.id.clone())
     });
     let retry = owner.clone();
+    let assistant = owner
+        .upgrade()
+        .map(|entity| entity.read(cx).assistant.clone());
     let pick = |target: Option<String>, picker: Option<String>| {
         let owner = owner.clone();
         move |window: &mut Window, cx: &mut App| {
@@ -211,6 +214,7 @@ pub(crate) fn device_list(
                 .on_select(pick(None, None)),
         )
         .children(rows)
+        .children(assistant)
         .when(loading, |list| list.child(Loading::new().compact()))
         .children(failure.map(|reason| {
             v_flex()

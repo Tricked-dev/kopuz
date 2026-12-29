@@ -15,17 +15,16 @@ if grep -qx KOPUZ_PERSONAL_STORE <<<"$existing"; then
   echo "The fork already has a signing key. Refusing to replace it." >&2
   exit 1
 fi
-if [[ ! -e key.p12 ]]; then
-  if grep -qx KOPUZ_PERSONAL_PASS <<<"$existing"; then
-    echo "Restore the local backup before retrying." >&2
-    exit 1
-  fi
-  openssl rand -hex 32 > password
-  keytool -genkeypair -storetype PKCS12 -keystore key.p12 -alias kopuz \
-    -storepass:file password -keyalg RSA -keysize 3072 -validity 12000 \
-    -dname 'CN=Kopuz Personal'
+if [[ ! -s key.p12 || ! -s password ]]; then
+  echo "Restore the encrypted backup of the Android 5 signing identity first." >&2
+  exit 1
 fi
-keytool -list -keystore key.p12 -storepass:file password -alias kopuz
+expected=3fec458392a541dc693dac19e873fb0e782c34b69901cf0f318d0c19687e3c31
+actual=$(keytool -exportcert -keystore key.p12 -storepass:file password -alias kopuz | sha256sum | cut -d' ' -f1)
+if [[ "$actual" != "$expected" ]]; then
+  echo "Certificate mismatch. Refusing to break installed Android updates." >&2
+  exit 1
+fi
 tr -d '\n' <password | gh secret set KOPUZ_PERSONAL_PASS --repo "$repo"
 base64 <key.p12 | tr -d '\n' | gh secret set KOPUZ_PERSONAL_STORE --repo "$repo"
 echo "Keep an encrypted backup of $dir. GitHub does not allow key retrieval."

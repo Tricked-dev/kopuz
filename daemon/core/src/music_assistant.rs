@@ -192,8 +192,8 @@ async fn login(url: &str, token: &str) -> Result<Socket> {
     Ok(ws)
 }
 
-#[cfg(target_os = "linux")]
 mod console;
+pub(crate) mod library;
 #[cfg(target_os = "linux")]
 pub use console::run as music_assistant_command;
 

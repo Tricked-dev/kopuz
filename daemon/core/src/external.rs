@@ -57,6 +57,17 @@ pub trait ExternalPlayer: Send + Sync {
         false
     }
 
+    fn remote_modes(&self) -> bool {
+        false
+    }
+    async fn set_mode(
+        &self,
+        _shuffle: Option<bool>,
+        _mode: Option<api::LoopMode>,
+    ) -> Result<(), ApiError> {
+        Ok(())
+    }
+
     async fn next(&self) -> Result<(), ApiError> {
         Ok(())
     }

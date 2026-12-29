@@ -1256,6 +1256,29 @@ impl Kopuz for KopuzGrpc {
         Ok(Response::new(proto::MutationResult { rev: ack.rev }))
     }
 
+    async fn music_assistant(
+        &self,
+        request: Request<proto::AssistantRequest>,
+    ) -> Result<Response<proto::AssistantRows>, Status> {
+        let rows = self
+            .0
+            .api
+            .music_assistant(request.into_inner().words)
+            .await
+            .map_err(failed)?
+            .into_iter()
+            .map(|r| proto::AssistantRow {
+                title: r.title,
+                detail: r.detail,
+                reference: r.reference,
+                favorite: r.favorite,
+                kind: r.kind,
+                library_id: r.library_id,
+            })
+            .collect();
+        Ok(Response::new(proto::AssistantRows { rows }))
+    }
+
     async fn get_external_devices(
         &self,
         request: Request<proto::ExternalDevicesRequest>,

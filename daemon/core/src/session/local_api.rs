@@ -7,6 +7,8 @@ use crate::jobs::Trigger;
 
 /// In-process implementation of [`api::KopuzApi`] over a running session.
 pub struct LocalApi {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    assistant_updates: crate::music_assistant::library::Updates,
     pub(super) session: SessionHandle,
     /// When this surface came up, which is as close to the daemon's start as it has.
     pub(super) started: std::time::Instant,
@@ -88,6 +90,8 @@ impl LocalApi {
             hub_remote: None,
             targets: crate::targets::Targets::default(),
             device_pick,
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            assistant_updates: Default::default(),
             hub_jam: None,
             hub_sync: None,
             downloader: None,
@@ -535,6 +539,22 @@ impl api::PlayerApi for LocalApi {
     async fn queue_edit(&self, edit: QueueEdit) -> Result<CommandAck, ApiError> {
         self.acted();
         self.session.queue_edit(edit).await
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    async fn music_assistant(
+        &self,
+        words: Vec<String>,
+    ) -> Result<Vec<api::AssistantRow>, ApiError> {
+        if self.session.offline().offline_mode() {
+            return Err(offline_refusal());
+        }
+        if let [cmd, revision] = words.as_slice()
+            && cmd == "changes"
+        {
+            return self.assistant_updates.changes(revision).await;
+        }
+        crate::music_assistant::library::query(words).await
     }
 
     async fn external_devices(

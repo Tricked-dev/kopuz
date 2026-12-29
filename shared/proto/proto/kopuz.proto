@@ -100,6 +100,7 @@ service Kopuz {
 
   rpc SetQueue(SetQueueRequest) returns (SetQueueResult);
   rpc EditQueue(QueueEditRequest) returns (MutationResult);
+  rpc MusicAssistant(AssistantRequest) returns (AssistantRows);
   rpc GetExternalDevices(ExternalDevicesRequest) returns (ExternalDeviceList);
   rpc GetOutputDevices(GetOutputDevicesRequest) returns (OutputDeviceList);
   rpc SelectExternalDevice(SelectExternalDeviceRequest) returns (Unit);
@@ -552,6 +553,17 @@ message FadingState {
 message ExternalPlayback {
   string kind = 1;
   optional string device = 2;
+}
+
+message AssistantRequest { repeated string words = 1; }
+message AssistantRows { repeated AssistantRow rows = 1; }
+message AssistantRow {
+  string title = 1;
+  string detail = 2;
+  string reference = 3;
+  bool favorite = 4;
+  string kind = 5;
+  string library_id = 6;
 }
 
 message ExternalDevicesRequest {

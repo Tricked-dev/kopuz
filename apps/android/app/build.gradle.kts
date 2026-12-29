@@ -36,10 +36,10 @@ android {
     ndkVersion = "26.3.11579264"
 
     defaultConfig {
-        applicationId = if (nightly) "moe.kopuz.kopuz.nightly" else "moe.kopuz.kopuz"
+        applicationId = "dev.tricked.kopuz"
         minSdk = 31
         targetSdk = 35
-        versionCode = kopuzVersionCode
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(1000000000) ?: kopuzVersionCode
         versionName = kopuzVersion
         resValue("string", "app_name", if (nightly) "Kopuz Nightly" else "Kopuz")
         ndk { abiFilters += "arm64-v8a" }
@@ -60,7 +60,7 @@ android {
     productFlavors {
         create("standard") {
             dimension = "distribution"
-            signingConfig = signingConfigs.findByName("kopuz") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("kopuz") ?: if (System.getenv("GITHUB_WORKFLOW") == "Personal Music Assistant builds") null else signingConfigs.getByName("debug")
         }
         create("fdroid") {
             dimension = "distribution"

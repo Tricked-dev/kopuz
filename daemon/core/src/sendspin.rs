@@ -1,0 +1,156 @@
+//! Opt-in Music Assistant receiver for a trusted LAN.
+use std::{path::Path, sync::Arc, time::Duration};
+
+use crate::session::SessionHandle;
+use sendspin::{
+    ProtocolClientBuilder,
+    audio::{
+        AudioBuffer, CommitRejected, PlayerEvent, SyncedPlayer, SyncedPlayerConfig,
+        decode::{Decoder, StreamDecoder},
+    },
+    protocol::messages::{AudioFormatSpec, PlayerState, PlayerStateCommand, PlayerV1Support},
+};
+
+type Failure = Box<dyn std::error::Error + Send + Sync>;
+
+#[derive(serde::Deserialize)]
+struct Settings {
+    server: String,
+    name: String,
+}
+
+fn identity(dir: &Path) -> Result<String, Failure> {
+    let path = dir.join("sendspin.id");
+    match std::fs::read_to_string(&path) {
+        Ok(value) => Ok(uuid::Uuid::parse_str(value.trim())?.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let id = uuid::Uuid::new_v4().to_string();
+            std::fs::write(path, &id)?;
+            Ok(id)
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub async fn run(local: SessionHandle) {
+    let dir = db::config_dir();
+    let path = dir.join("sendspin.json");
+    if !path.exists() {
+        return;
+    }
+    let settings = std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Settings>(&b).ok());
+    let Some(settings) = settings else {
+        tracing::warn!("invalid sendspin.json");
+        return;
+    };
+    let Ok(id) = identity(&dir) else {
+        tracing::warn!("unable to load Sendspin player identity");
+        return;
+    };
+    let mut delay = 1;
+    loop {
+        let start = tokio::time::Instant::now();
+        if let Err(error) = receive(&settings, &id, &local).await {
+            tracing::warn!(%error, "Sendspin disconnected");
+        }
+        if start.elapsed().as_secs() > 60 {
+            delay = 1;
+        }
+        tokio::time::sleep(Duration::from_secs(delay)).await;
+        delay = (delay * 2).min(60);
+    }
+}
+
+async fn receive(settings: &Settings, id: &str, local: &SessionHandle) -> Result<(), Failure> {
+    let client = ProtocolClientBuilder::builder()
+        .client_id(id.to_owned())
+        .name(settings.name.clone())
+        .player_v1_support(PlayerV1Support {
+            supported_formats: ["flac", "opus", "pcm"]
+                .into_iter()
+                .map(|codec| AudioFormatSpec {
+                    codec: codec.into(),
+                    channels: 2,
+                    sample_rate: 48_000,
+                    bit_depth: 16,
+                })
+                .collect(),
+            buffer_capacity: 4 * 1024 * 1024,
+            supported_commands: vec!["volume".into(), "mute".into()],
+        })
+        .initial_player_state(PlayerState {
+            volume: Some(50),
+            muted: Some(false),
+            static_delay_ms: Some(0),
+            required_lead_time_ms: Some(500),
+            min_buffer_ms: Some(500),
+            supported_commands: Some(vec![PlayerStateCommand::SetStaticDelay]),
+        })
+        .build();
+    let conn = tokio::time::timeout(
+        Duration::from_secs(15),
+        client.connect(settings.server.as_str()),
+    )
+    .await??
+    .split();
+    drop((conn.artwork, conn.visualizer, conn.messages));
+    let mut player = conn.player.attach_empty();
+    let mut decoder: Option<StreamDecoder> = None;
+    let mut output = None;
+    tracing::info!("connected to Sendspin");
+    while let Some(event) = player.recv().await {
+        match event {
+            PlayerEvent::Start(config) => {
+                let next = StreamDecoder::new(&config)?;
+                if output.is_none() {
+                    let sink = SyncedPlayer::new(
+                        next.format().clone(),
+                        Arc::clone(&conn.clock_sync),
+                        SyncedPlayerConfig::new(),
+                    )?;
+                    local.player_command(api::PlayerCommand::Pause).await?;
+                    player.begin_output_install()?.install(sink.control())?;
+                    output = Some(sink);
+                }
+                decoder = Some(next);
+            }
+            PlayerEvent::Audio(work) => {
+                let Some(codec) = decoder.as_ref() else {
+                    continue;
+                };
+                let buffer = AudioBuffer {
+                    timestamp: work.timestamp(),
+                    samples: codec.decode(work.data())?,
+                    format: codec.format().clone(),
+                };
+                if let Err(CommitRejected::Output(err)) = work.commit(buffer) {
+                    tracing::warn!(%err, "Sendspin buffer rejected");
+                }
+            }
+            PlayerEvent::Clear => {}
+            PlayerEvent::End => {
+                player.release_output()?;
+                output = None;
+                decoder = None;
+            }
+            PlayerEvent::OutputLost(error) => return Err(error.into()),
+        }
+    }
+    player.shutdown().await;
+    drop(conn.guard);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn stable_per_installation() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let id = super::identity(a.path()).unwrap();
+        assert_eq!(super::identity(a.path()).unwrap(), id);
+        assert_ne!(super::identity(b.path()).unwrap(), id);
+    }
+}

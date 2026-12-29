@@ -51,6 +51,8 @@ pub mod radio;
 mod recovery;
 pub mod remote_control;
 pub mod scrobbler;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod sendspin;
 pub mod services;
 pub mod session;
 pub mod sources;

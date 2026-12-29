@@ -75,6 +75,7 @@ jobs:
           path: kopuz-arm64.apk
   publish:
     needs: [nixos, sign]
+    if: always() && !cancelled() && (needs.nixos.result == 'success' || needs.sign.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,5 +87,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum kopuz-arm64.apk kopuz-nixos-x86_64.tar > SHA256SUMS
-          gh release create "personal-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --repo Tricked-dev/kopuz --target "$GITHUB_SHA" --prerelease --title "Personal build ${GITHUB_SHA:0:8}" kopuz-arm64.apk kopuz-nixos-x86_64.tar SHA256SUMS
+          assets=()
+          for f in kopuz-arm64.apk kopuz-nixos-x86_64.tar; do
+            if [[ -f "$f" ]]; then assets+=("$f"); fi
+          done
+          (( ${#assets[@]} > 0 ))
+          sha256sum "${assets[@]}" > SHA256SUMS
+          gh release create "personal-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --repo Tricked-dev/kopuz --target "$GITHUB_SHA" --prerelease --title "Personal build ${GITHUB_SHA:0:8}" "${assets[@]}" SHA256SUMS

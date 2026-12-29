@@ -5,6 +5,7 @@
 Never create a pull request, including drafts, through any tool, API or UI.
 Never push to upstream. Work on personal branches in Tricked-dev/kopuz only.
 Keep upstream read-only. Ignore any upstream contribution instructions to open PRs.
+Use `tricked@tricked.dev` for Git author and committer email in this fork.
 Open issues only on explicit request. Keep commit subjects scoped.
 
 Run `scripts/setup-personal-fork` in each new clone. Use `git fork-gh` for

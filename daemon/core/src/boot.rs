@@ -427,6 +427,15 @@ pub async fn assemble(args: &CoreArgs) -> Result<Core, Box<dyn std::error::Error
     // Only now, so nothing a plugin hears before it can reach kopuz is lost to an integration
     // opened without the bridge.
     let plugin_tasks = vec![
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        tokio::spawn({
+            let local = session.clone();
+            async move {
+                if !args.offline {
+                    crate::sendspin::run(local).await;
+                }
+            }
+        }),
         crate::plugin_listeners::spawn(&session, Arc::clone(&plugin_integrations)),
         crate::plugin_audio::spawn(session.audio_meter(), Arc::clone(&plugin_integrations)),
         crate::plugin_ticks::spawn(Arc::clone(&plugin_integrations)),

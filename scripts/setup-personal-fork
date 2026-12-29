@@ -16,3 +16,4 @@ git config --local remote.pushDefault origin
 git config --local push.default simple
 git config --local remote.origin.gh-resolved base
 git config --local alias.fork-gh '!scripts/fork-gh'
+git config --local user.email tricked@tricked.dev

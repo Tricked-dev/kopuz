@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Run from a trusted personal account with Actions secret access to the fork.
+set -euo pipefail
+umask 077
+repo=Tricked-dev/kopuz
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/kopuz-personal-signing"
+mkdir -p "$dir"
+cd "$dir"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "Refusing to store a signing key inside a repository." >&2
+  exit 1
+fi
+existing=$(gh secret list --repo "$repo" --json name --jq '.[].name')
+if grep -qx KOPUZ_PERSONAL_STORE <<<"$existing"; then
+  echo "The fork already has a signing key. Refusing to replace it." >&2
+  exit 1
+fi
+if [[ ! -e key.p12 ]]; then
+  if grep -qx KOPUZ_PERSONAL_PASS <<<"$existing"; then
+    echo "Restore the local backup before retrying." >&2
+    exit 1
+  fi
+  openssl rand -hex 32 > password
+  keytool -genkeypair -storetype PKCS12 -keystore key.p12 -alias kopuz \
+    -storepass:file password -keyalg RSA -keysize 3072 -validity 12000 \
+    -dname 'CN=Kopuz Personal'
+fi
+keytool -list -keystore key.p12 -storepass:file password -alias kopuz
+tr -d '\n' <password | gh secret set KOPUZ_PERSONAL_PASS --repo "$repo"
+base64 <key.p12 | tr -d '\n' | gh secret set KOPUZ_PERSONAL_STORE --repo "$repo"
+echo "Keep an encrypted backup of $dir. GitHub does not allow key retrieval."

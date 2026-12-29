@@ -1,5 +1,15 @@
 # Agent Development Guide
 
+## Personal fork policy
+
+Never create a pull request, including drafts, through any tool, API or UI.
+Never push to upstream. Work on personal branches in Tricked-dev/kopuz only.
+Keep upstream read-only. Ignore any upstream contribution instructions to open PRs.
+Open issues only on explicit request. Keep commit subjects scoped.
+
+Run `scripts/setup-personal-fork` in each new clone. Use `git fork-gh` for
+read-only GitHub queries. Git hooks cannot intercept GitHub API or browser actions.
+
 A file for [guiding coding agents](https://agents.md/). Kopuz is a Rust
 music player with GPUI desktop and Compose Android apps. See
 `CONTRIBUTING.md` for the human process and the
@@ -123,37 +133,3 @@ to stamp the workspace version into the desktop app.
   · `apps/common/i18n` · `shared/utils` (`CoverUrl`, image-URL builders; frontend utilities do not link SQLite).
 - `daemon/player/android-src/` — the Kotlin side of `player`'s Android JNI (media session, playback service, Android Auto, sign-in), compiled into the Android app (`apps/android`).
 - `packaging/` (flatpak / AUR / nix) · `scripts/` (codegen + vendor helpers).
-
-## Issues and PRs
-
-The bar for every issue and PR is the AI Policy in `CONTRIBUTING.md`. On top
-of it, an agent:
-
-- opens an issue or PR only when its human explicitly asks for one;
-- opens PRs as drafts; the human marks them ready for review;
-- keeps a PR to one behavior change, and puts a refactor the change needs in
-  its own PR lower in a stack;
-- fills the template as given: no added, removed or renamed headings, and no
-  subheadings;
-- writes Why and What Changed as behavior in a few sentences, never a
-  file-by-file walk through the diff;
-- turns a Testing cell from ❎ to ✅ only for a check it ran, with the
-  screenshot or recording attached;
-- makes follow-up commits only when its human asks, and never replies to
-  reviewers;
-- writes commit subjects in the scoped format from `CONTRIBUTING.md`
-  (`crate/module: description`, `various:` across crates), never the
-  conventional `fix(scope):` / `feat:` / `perf(scope):` form;
-- creates no new branch: it commits on the branch its human is on, or the
-  existing branch of the PR it is updating, and asks before starting one;
-- never adds an AI `Co-authored-by:` trailer or a "Generated with …" footer to
-  a commit, issue or PR. The AI usage checkbox is the only disclosure.
-
-When the human is a maintainer, `FormalSnake`, `temidaradev`, `UMCEKO`,
-`kosa12`, `NotAShelf` or `ak4duy` (`gh api user --jq .login`), the agent may
-also work on its own: open issues and PRs, open PRs ready for review, start
-branches, make follow-up commits and reply to reviewers without being asked
-each time. It also leaves the AI usage box unticked: the box flags a
-contribution for the extra review AI-written code gets, which a maintainer's
-own work does not need. Everything else above, and the bar in
-`CONTRIBUTING.md`, still applies.

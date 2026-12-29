@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+case "$2" in
+  https://github.com/Tricked-dev/kopuz|https://github.com/Tricked-dev/kopuz.git|git@github.com:Tricked-dev/kopuz.git|ssh://git@github.com/Tricked-dev/kopuz.git) ;;
+  *) echo "Push blocked. Only Tricked-dev/kopuz is allowed." >&2; exit 1 ;;
+esac
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/personal/*) ;;
+    *) echo "Push blocked. Use a personal/* branch." >&2; exit 1 ;;
+  esac
+done

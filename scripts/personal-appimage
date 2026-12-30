@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Package the entire GPUI derivation including the daemon and CLI symlinks.
+set -euo pipefail
+export KOPUZ_STORE_PATH="$(realpath -e "${1:-result}")"
+for exe in kopuz kopuzd kopuzctl; do test -x "$KOPUZ_STORE_PATH/bin/$exe"; done
+out=Kopuz-x86_64.AppImage
+bundle=$(nix build --impure --no-link --print-out-paths -L --expr '
+  let
+    app = builtins.storePath (builtins.getEnv "KOPUZ_STORE_PATH");
+    bundler = builtins.getFlake "github:ralismark/nix-appimage/28b2101de3f7d0a30e3fff0ed4b6862adba42939";
+  in bundler.lib.x86_64-linux.mkAppImage {
+    program = "${app}/bin/kopuz";
+    pname = "Kopuz";
+    squashfsArgs = [ "-comp zstd" "-processors 2" ];
+  }')
+install -m755 "$bundle" "$out"
+"./$out" --appimage-version

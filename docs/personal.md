@@ -1,19 +1,19 @@
 # Personal Music Assistant builds
 
-Use the personal/music-assistant branch of Tricked-dev/kopuz. Pushes build a NixOS closure and a separate ARM64 Android app. Each successful platform can publish independently. Only the signing job reads the personal signing secrets. Never install the intermediate APK.
+Use the personal/music-assistant branch of Tricked-dev/kopuz. Pushes build a NixOS AppImage and a separate ARM64 Android app. Each successful platform can publish independently. Only the signing job reads the personal signing secrets. Never install the intermediate APK.
 
 ## NixOS
 
 Run the flake with `nix run 'github:Tricked-dev/kopuz/personal/music-assistant#kopuz'`. To pin a system installation, use that flake as an input and add `inputs.kopuz.packages.${pkgs.system}.kopuz` to `environment.systemPackages`.
 
-For a trusted prebuilt x86_64 release, download its tar and checksum file to an empty directory. Verify the origin first. The archive is an unsigned binary cache, so only import a release you trust.
+Download `Kopuz-x86_64.AppImage` and run it as your normal user.
 
 ```sh
-grep ' kopuz-nixos-x86_64.tar$' SHA256SUMS | sha256sum -c -
-tar xf kopuz-nixos-x86_64.tar
-sudo nix copy --no-check-sigs --from "file://$PWD/closure" "$(cat store-path)"
-"$(cat store-path)/bin/kopuz"
+chmod +x Kopuz-x86_64.AppImage
+./Kopuz-x86_64.AppImage
 ```
+
+The AppImage bundles the desktop app, daemon, CLI and Nix runtime dependencies. It requires unprivileged user namespaces. If FUSE is unavailable use `./Kopuz-x86_64.AppImage --appimage-extract-and-run`.
 
 Set up the receiver with Home Manager or write the equivalent JSON to `~/.config/kopuz/sendspin.json`.
 

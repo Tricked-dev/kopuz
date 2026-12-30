@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           # Reuse the verified previous release only for this packaging-only push.
-          if [[ "${{ github.event.before }}" == 7036bab023771a4f75d2fc4ceab9bbeedadbd7ee ]] &&
+          if [[ "${{ github.event.before }}" == ff2bf72cd46efd60ad7fcf84445f1b98f841f677 ]] &&
              git fetch --depth=1 origin 7036bab023771a4f75d2fc4ceab9bbeedadbd7ee &&
              git diff --quiet FETCH_HEAD HEAD -- . ':!.github/workflows/personal.yml' ':!scripts/personal-appimage' ':!docs/personal.md'; then
             gh release download personal-52620000892-1 -R Tricked-dev/kopuz -p kopuz-nixos-x86_64.tar
@@ -35,12 +35,23 @@ jobs:
             nix build --no-write-lock-file -L .#kopuz
           fi
           scripts/personal-appimage
+      - name: Test extracted launcher without host store
+        run: |
+          ./Kopuz-x86_64.AppImage --appimage-extract >/dev/null
+          cd squashfs-root
+          test -x ".$(readlink entrypoint)"
+          ln -sfn "$(readlink entrypoint)ctl" entrypoint
+          # Hide the host store in a private namespace to force bind fallback.
+          sudo unshare --mount --propagation private /bin/sh -ec '
+            mount -t tmpfs tmpfs /nix
+            ./AppRun --help
+          ' | grep -F "Control a running Kopuz"
       - uses: actions/upload-artifact@v4
         with:
           name: nixos
           path: Kopuz-x86_64.AppImage
   android:
-    if: github.event.before != '7036bab023771a4f75d2fc4ceab9bbeedadbd7ee' && github.repository == 'Tricked-dev/kopuz' && github.ref == 'refs/heads/personal/music-assistant'
+    if: github.event.before != 'ff2bf72cd46efd60ad7fcf84445f1b98f841f677' && github.repository == 'Tricked-dev/kopuz' && github.ref == 'refs/heads/personal/music-assistant'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

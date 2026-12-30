@@ -834,6 +834,8 @@ private fun LibraryScreen(
     folderMenu?.let { folder -> FolderDialog(folder, viewModel) { folderMenu = null } }
     val scroll = pageScrollBehavior()
     val classic = kopuzLook()
+    val connected = assistantConfigured()
+    var remote by rememberSaveable(connected) { mutableStateOf(connected && library.tracks.isEmpty()) }
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Tracks) }
     Scaffold(
         modifier = Modifier.pageNestedScroll(scroll),
@@ -885,11 +887,17 @@ private fun LibraryScreen(
                     },
                     scrollBehavior = scroll,
                 )
-                LibrarySections(tab) { tab = it }
+                if (connected) {
+                    androidx.compose.material3.TextButton(onClick = { remote = !remote }) {
+                        Text(if (remote) "Show Kopuz library" else "Show Music Assistant library")
+                    }
+                }
+                if (!remote) LibrarySections(tab) { tab = it }
             }
         },
     ) { padding ->
         when {
+            remote -> Box(Modifier.padding(padding)) { AssistantCatalog(viewModel) }
             library.loading -> Centered(padding) { LoadingIndicator() }
             library.error != null && library.tracks.isEmpty() -> Centered(padding) {
                 Message(t("error_server_not_configured"), library.error)

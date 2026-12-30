@@ -213,6 +213,7 @@ impl<T> Deref for CatalogWindow<T> {
 
 /// The library page, or the Favorites page: the same listing held to liked tracks.
 pub struct Library {
+    assistant: Option<Entity<components::assistant::Library>>,
     filters: Filters,
     /// The Favorites page: tracks only, liked only, and none of it written to the library's route.
     liked: bool,
@@ -451,6 +452,8 @@ impl Library {
 
         let scroll = UniformListScrollHandle::new();
         let mut page = Self {
+            assistant: (cfg!(target_os = "linux") && !standalone)
+                .then(|| cx.new(|cx| components::assistant::Library::new(window, cx))),
             filters,
             liked,
             activity,
@@ -1340,6 +1343,7 @@ impl Render for Library {
                 this.type_ahead(event, window, cx)
             }),
         )
+        .children(self.assistant.clone())
         .child(chrome)
         .child(
             div()

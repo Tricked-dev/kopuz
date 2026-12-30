@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use store::Link;
 
-pub(super) struct Library {
+pub struct Library {
     input: Entity<InputState>,
     open: bool,
     rows: Vec<AssistantRow>,
@@ -166,7 +166,7 @@ impl Render for Library {
             );
         }
         panel = panel
-            .child(components::SearchField::new(&self.input).cleanable(true))
+            .child(crate::SearchField::new(&self.input).cleanable(true))
             .child(
                 Button::new("ma-search")
                     .ghost()

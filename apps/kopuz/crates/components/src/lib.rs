@@ -1,6 +1,7 @@
 //! Every shared component, each defined once: a page composes these and never draws its own copy.
 
 pub mod album_collection;
+pub mod assistant;
 pub mod browser_sessions;
 pub mod callout;
 pub mod cards;

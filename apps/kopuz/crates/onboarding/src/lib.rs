@@ -149,6 +149,10 @@ impl FirstRun {
                 cx.notify();
             }),
             cx.subscribe_in(&add, window, |this, _, added: &SourceAdded, window, cx| {
+                if added.0 == "music-assistant" {
+                    this.go(Step::Appearance, cx);
+                    return;
+                }
                 this.adopt(added.0.clone(), window, cx)
             }),
             cx.subscribe(&jobs, |this, _, event: &JobEvent, cx| {

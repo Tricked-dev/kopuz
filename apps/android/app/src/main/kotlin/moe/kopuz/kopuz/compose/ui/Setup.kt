@@ -321,7 +321,9 @@ private fun LazyListScope.readyStep(viewModel: KopuzViewModel) {
     item {
         val library by viewModel.library.collectAsStateWithLifecycle()
         val sources by viewModel.sources.collectAsStateWithLifecycle()
-        val line = if (sources.isEmpty()) {
+        val line = if (assistantConfigured()) {
+            "Music Assistant is ready. Choose a player in Library to start listening."
+        } else if (sources.isEmpty()) {
             t("onboarding_ready_no_source")
         } else {
             t("onboarding_ready_summary", "tracks" to library.tracks.size, "albums" to library.albums.size)

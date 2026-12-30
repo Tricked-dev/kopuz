@@ -88,6 +88,7 @@ fun SourceRows(viewModel: KopuzViewModel, sources: List<SourceInfo>, onEdit: (So
     var deleting by remember { mutableStateOf<SourceInfo?>(null) }
     var signingIn by remember { mutableStateOf<SourceInfo?>(null) }
     val scope = rememberCoroutineScope()
+    if (assistantConfigured()) AssistantLibrary(viewModel)
     SettingsGroup {
         sources.forEach { source ->
             row { shapes ->
@@ -302,7 +303,7 @@ fun SourceForm(viewModel: KopuzViewModel, editor: SourceEditor, onDone: () -> Un
                 busy = false
                 return@launch
             }
-            val saved = viewModel.saveSource(draft(), activate = existing == null).getOrElse {
+            val saved = viewModel.saveSource(draft(), activate = existing == null && serviceId != "music-assistant").getOrElse {
                 problems[null] = it.message.orEmpty()
                 busy = false
                 return@launch

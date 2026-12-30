@@ -997,13 +997,22 @@ impl SourceService {
     }
 
     pub async fn services(&self) -> Vec<api::ServiceInfo> {
-        crate::services::all()
+        let services = crate::services::all();
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        let services = std::iter::once(crate::music_assistant::service::descriptor())
+            .chain(services)
+            .collect();
+        services
     }
 
     pub async fn check_source_draft(
         &self,
         draft: SourceDraft,
     ) -> Result<api::DraftCheck, ApiError> {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if draft.service == crate::music_assistant::service::ID {
+            return crate::music_assistant::service::check(&draft);
+        }
         if draft.service == crate::services::FOLDERS {
             return Ok(api::DraftCheck {
                 sign_in: api::SignInKind::None,
@@ -1022,6 +1031,10 @@ impl SourceService {
         &self,
         draft: SourceDraft,
     ) -> Result<api::DraftProbe, ApiError> {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if draft.service == crate::music_assistant::service::ID {
+            return Ok(api::DraftProbe::NotProbeable);
+        }
         use crate::services::{PROBE_FILE_CAP, PROBE_WALK_BUDGET, ProbeTarget};
         match crate::services::probe_target(&draft)? {
             ProbeTarget::Folders(paths) => {
@@ -1050,6 +1063,10 @@ impl SourceService {
     }
 
     pub async fn upsert_source(&self, draft: SourceDraft) -> Result<SourceInfo, ApiError> {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if draft.service == crate::music_assistant::service::ID {
+            return crate::music_assistant::service::save(draft).await;
+        }
         if draft.service == "cdda" {
             return Err(ApiError::invalid_input(
                 "Audio CDs are detected automatically when inserted",

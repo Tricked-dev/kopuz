@@ -101,6 +101,7 @@ pub struct Sources {
     switching: Option<String>,
     host_access: Entity<Query<bool>>,
     add: Entity<AddSource>,
+    assistant: Entity<components::assistant::Library>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -130,6 +131,11 @@ impl Sources {
                 cx.notify();
             }),
             cx.subscribe_in(&add, window, |this, _, added: &SourceAdded, window, cx| {
+                if added.0 == "music-assistant" {
+                    this.assistant = cx.new(|cx| components::assistant::Library::new(window, cx));
+                    cx.notify();
+                    return;
+                }
                 this.activate(added.0.clone(), window, cx)
             }),
         ];
@@ -142,6 +148,7 @@ impl Sources {
             switching: None,
             host_access,
             add,
+            assistant: cx.new(|cx| components::assistant::Library::new(window, cx)),
             _subscriptions: subscriptions,
         }
     }
@@ -557,6 +564,9 @@ impl Render for Sources {
                     card.child(EmptyState::new(t("no_saved_servers")).compact())
                 })
                 .children(rows)
+                .when(cfg!(target_os = "linux"), |card| {
+                    card.child(self.assistant.clone())
+                })
                 .child(
                     gpui_kit::component::h_flex().child(components::phone::touch_height(
                         Button::new("add-source")

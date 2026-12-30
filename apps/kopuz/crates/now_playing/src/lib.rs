@@ -2,7 +2,7 @@
 
 #[cfg(target_os = "macos")]
 mod airplay;
-mod assistant;
+use components::assistant;
 mod bar;
 mod devices;
 mod lyrics_view;

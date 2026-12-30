@@ -2,6 +2,12 @@
 
 Use the personal/music-assistant branch of Tricked-dev/kopuz. Pushes build a NixOS AppImage and a separate ARM64 Android app. Each successful platform can publish independently. Only the signing job reads the personal signing secrets. Never install the intermediate APK.
 
+## Music Assistant as your music service
+
+On Android or NixOS select **Add source → Music Assistant** during setup or in Sources. Enter the WebSocket endpoint (for example `wss://music.example.org/ws`) and a long-lived Music Assistant token. Kopuz checks the connection before replacing the one saved server. Use TLS outside a trusted network.
+
+Open **Library → Music Assistant** and choose a player. You can search providers, browse tracks, albums, artists, playlists and radio, then play or append to that queue. On Android with no local tracks the remote catalog opens directly. The server owns the queue. No local scan or second provider is required. Sendspin receiver setup is separate and is needed only to make this Kopuz installation a playback destination.
+
 ## NixOS
 
 Run the flake with `nix run 'github:Tricked-dev/kopuz/personal/music-assistant#kopuz'`. To pin a system installation, use that flake as an input and add `inputs.kopuz.packages.${pkgs.system}.kopuz` to `environment.systemPackages`.

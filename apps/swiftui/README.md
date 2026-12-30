@@ -191,3 +191,18 @@ a shared catalog entry are still in English.
 
 - How this relates to the GPUI app on macOS: replace it or sit beside it.
 - Whether to share the Rust client through FFI later instead of a second gRPC client.
+
+## Shared Music Assistant client
+
+The SwiftPM library product `KopuzServiceClient` exposes the `KopuzProto` module
+for macOS 15 and iOS 18. The executable remains macOS-only. There is no iOS app
+target, embedded iOS daemon, signing configuration or iOS build in this change.
+
+Supply a client with a trusted, authenticated transport to a compatible Kopuz
+daemon. Never expose the daemon socket to the public internet. The URL passed to
+`connectAssistant` is the Music Assistant WebSocket endpoint seen by that daemon.
+Use `assistantService()` to discover the picker entry, then `connectAssistant`
+to validate and save it there. Use `assistantRows(.queues)` to choose a player
+and `assistantRows(.browse(.tracks, offset: 0))` to browse. The remote service
+does not require a separate local source. Use `assistantTransfers()` and
+`transferAssistant(to:)` for handover. This client does not receive Sendspin audio.

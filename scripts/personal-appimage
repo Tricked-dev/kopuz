@@ -9,16 +9,16 @@ bundle=$(nix build --impure --no-link --print-out-paths -L --expr '
     app = builtins.storePath (builtins.getEnv "KOPUZ_STORE_PATH");
     bundler = builtins.getFlake "github:ralismark/nix-appimage/28b2101de3f7d0a30e3fff0ed4b6862adba42939";
   in bundler.lib.x86_64-linux.mkAppImage {
-    # The fallback bind mount targets /nix/store, so its source must
-    # be the bundled store itself, not its parent directory.
     apprun = let
-      pkgs = (import bundler.inputs.nixpkgs { system = "x86_64-linux"; }).pkgsStatic;
-      source = builtins.readFile (bundler.outPath + "/appruns/userns-chroot/main.c");
-      fixed = builtins.replaceStrings
-        [ "%s/nix\", appdir" ] [ "%s/nix/store\", appdir" ] source;
-    in assert fixed != source; pkgs.runCommandCC "Kopuz-AppRun" {} "
+      pkgs = import bundler.inputs.nixpkgs { system = "x86_64-linux"; };
+      patched = pkgs.applyPatches {
+        name = "kopuz-apprun";
+        src = bundler.outPath + "/appruns/userns-chroot";
+        patches = [ ./scripts/personal-apprun.patch ];
+      };
+    in pkgs.pkgsStatic.runCommandCC "Kopuz-AppRun" {} "
       mkdir -p $out/mountroot
-      $CC ${builtins.toFile "main.c" fixed} -o $out/AppRun
+      $CC ${patched}/main.c -o $out/AppRun
     ";
     program = "${app}/bin/kopuz";
     pname = "Kopuz";

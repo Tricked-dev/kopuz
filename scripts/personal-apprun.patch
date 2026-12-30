@@ -1,0 +1,58 @@
+--- a/main.c
++++ b/main.c
+@@ -179,14 +179,35 @@
+ 	const char* nix_in_mountroot = strprintf("%s/nix", mountroot);
+ 	die_if(mkdir(nix_in_mountroot, 0777) < 0, "mkdir %s", nix_in_mountroot);
+ 
+-	const char* nix_from = strprintf("%s/nix", appdir);
++	const char* nix_from = strprintf("%s/nix/store", appdir);
+ 	const char* nix_to = strprintf("%s/nix/store", mountroot);
+ 	die_if(mkdir(nix_to, 0777) < 0, "mkdir %s", nix_to);
+ 
+ 	// attempt to overlay mount, falling back to bind mount if failing
+ 	const char* overlay_opts = strprintf("lowerdir=%s/nix/store:/nix/store", appdir);
+ 	if (mount("overlay", nix_to, "overlay", MS_RDONLY, overlay_opts) < 0) {
+-		die_if(mount(nix_from, nix_to, "none", MS_BIND | MS_REC, 0) < 0, "mount %s -> %s", nix_from, nix_to);
++		// Nested namespaces (appimage-run) may forbid overlayfs. Keep
++		// both stores reachable so /run/opengl-driver symlinks resolve.
++		const char *stores[] = {nix_from, "/nix/store"};
++		for (int i = 0; i < 2; i++) {
++			DIR *dir = opendir(stores[i]);
++			if (!dir && i && errno == ENOENT) break;
++			die_if(!dir, "open %s", stores[i]);
++			const char *target = strprintf("%s/nix/layer%d", mountroot, i);
++			die_if(mkdir(target, 0755) || mount(stores[i], target, NULL, MS_BIND, NULL),
++			       "bind %s", stores[i]);
++			free((void *)target);
++			struct dirent *entry;
++			while ((entry = readdir(dir))) {
++				if (entry->d_name[0] == '.') continue;
++				const char *link = strprintf("%s/%s", nix_to, entry->d_name);
++				const char *path = strprintf("../layer%d/%s", i, entry->d_name);
++				die_if(symlink(path, link) && !(i && errno == EEXIST), "link %s", link);
++				free((void *)link);
++				free((void *)path);
++			}
++			closedir(dir);
++		}
+ 	}
+ 
+ 	free((void*) nix_in_mountroot);
+@@ -214,6 +235,17 @@
+ 	ssize_t exe_size = readlink(entrypoint, exe, PATH_MAX);
+ 	die_if(exe_size < 0, "cannot read link %s", entrypoint);
+ 	exe[exe_size] = 0;
++	// appimage-run can extract an image without permission to re-exec it.
++	const char *daemon = strprintf("%sd", exe);
++	die_if(setenv("KOPUZD", daemon, 0), "set KOPUZD");
++	if (access("/run/opengl-driver", F_OK) == 0) {
++		const char *data = getenv("XDG_DATA_DIRS");
++		const char *libs = getenv("LD_LIBRARY_PATH");
++		die_if(setenv("XDG_DATA_DIRS", strprintf("/run/opengl-driver/share:%s",
++		       data && *data ? data : "/usr/local/share:/usr/share"), 1), "driver data");
++		die_if(setenv("LD_LIBRARY_PATH", strprintf("/run/opengl-driver/lib%s%s",
++		       libs && *libs ? ":" : "", libs ? libs : ""), 1), "driver libs");
++	}
+ 
+ 	execv(exe, argv);
+ 	die_if(true, "cannot exec %s", exe);

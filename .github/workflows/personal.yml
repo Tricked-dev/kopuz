@@ -23,9 +23,9 @@ jobs:
         run: |
           set -euo pipefail
           # Reuse the verified previous release only for this packaging-only push.
-          if [[ "${{ github.event.before }}" == ff2bf72cd46efd60ad7fcf84445f1b98f841f677 ]] &&
+          if [[ "${{ github.event.before }}" == 42b386f94820de0af7c7596e011a44271a24e97a ]] &&
              git fetch --depth=1 origin 7036bab023771a4f75d2fc4ceab9bbeedadbd7ee &&
-             git diff --quiet FETCH_HEAD HEAD -- . ':!.github/workflows/personal.yml' ':!scripts/personal-appimage' ':!docs/personal.md'; then
+             git diff --quiet FETCH_HEAD HEAD -- . ':!.github/workflows/personal.yml' ':!scripts/personal-appimage' ':!scripts/personal-apprun.patch' ':!docs/personal.md'; then
             gh release download personal-52620000892-1 -R Tricked-dev/kopuz -p kopuz-nixos-x86_64.tar
             echo "08f0c4284fbe6e5ef54d850cc0ea2a41957caa074240de8c976cc898a72a220f  kopuz-nixos-x86_64.tar" | sha256sum -c -
             tar xf kopuz-nixos-x86_64.tar
@@ -51,7 +51,7 @@ jobs:
           name: nixos
           path: Kopuz-x86_64.AppImage
   android:
-    if: github.event.before != 'ff2bf72cd46efd60ad7fcf84445f1b98f841f677' && github.repository == 'Tricked-dev/kopuz' && github.ref == 'refs/heads/personal/music-assistant'
+    if: github.event.before != '42b386f94820de0af7c7596e011a44271a24e97a' && github.repository == 'Tricked-dev/kopuz' && github.ref == 'refs/heads/personal/music-assistant'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
